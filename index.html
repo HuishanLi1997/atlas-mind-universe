@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html class="atlas-theme" data-theme="dark" lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<link rel="stylesheet" href="/assets/atlas-theme.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Atlas 知识图谱 | 你的思维宇宙</title>
+  <script src="https://unpkg.com/3d-force-graph@1.73.0/dist/3d-force-graph.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #020204;
+      color: #e0e0e0;
+      overflow: hidden;
+    }
+    #graph { width: 100vw; height: 100vh; }
+
+    .ui-layer {
+      position: fixed;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .ui-layer > * { pointer-events: auto; }
+
+    .header {
+      top: 16px; left: 20px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .header h1 {
+      font-size: 1.1rem; font-weight: 700;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .header a {
+      color: #666; text-decoration: none; font-size: 0.8rem;
+    }
+    .header a:hover { color: #aaa; }
+
+    .search-box {
+      top: 16px; right: 20px;
+      display: flex; gap: 6px;
+    }
+    .search-box input {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 6px 12px;
+      color: #ddd; font-size: 0.8rem;
+      width: 180px;
+      outline: none;
+    }
+    .search-box input::placeholder { color: #555; }
+    .search-box button {
+      background: rgba(102,126,234,0.2);
+      border: 1px solid rgba(102,126,234,0.3);
+      border-radius: 8px;
+      color: #a5b4fc;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .toolbar {
+      bottom: 20px; left: 20px;
+      display: flex; gap: 8px;
+    }
+    .tool-btn {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      padding: 8px 14px;
+      color: #aaa;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tool-btn:hover {
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+    }
+
+    .panel {
+      position: fixed;
+      right: -320px; top: 60px;
+      width: 280px;
+      background: rgba(10,10,15,0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 16px;
+      z-index: 20;
+      transition: right 0.3s;
+    }
+    .panel.open { right: 20px; }
+    .panel h3 { font-size: 0.95rem; margin-bottom: 10px; color: #fff; }
+    .panel input, .panel textarea {
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: #ddd; font-size: 0.8rem;
+      margin-bottom: 8px;
+      outline: none;
+    }
+    .panel textarea { min-height: 60px; resize: vertical; }
+    .panel .panel-actions {
+      display: flex; gap: 6px;
+      margin-top: 4px;
+    }
+    .panel .panel-actions button {
+      flex: 1;
+      padding: 6px;
+      border-radius: 6px;
+      border: none;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #fff;
+    }
+    .btn-danger {
+      background: rgba(239,68,68,0.15);
+      color: #fca5a5;
+      border: 1px solid rgba(239,68,68,0.2) !important;
+    }
+    .btn-secondary {
+      background: rgba(255,255,255,0.08);
+      color: #aaa;
+    }
+
+    .hint {
+      position: fixed;
+      bottom: 20px; right: 20px;
+      background: rgba(0,0,0,0.4);
+      backdrop-filter: blur(6px);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      color: #666;
+      border: 1px solid rgba(255,255,255,0.05);
+      pointer-events: none;
+    }
+
+    .stats {
+      position: fixed;
+      top: 50px; left: 20px;
+      font-size: 0.7rem;
+      color: #444;
+    }
+  </style>
+</head>
+<body>
+<script>
+(function(){
+  if(document.querySelector('.atlas-nav')) return;
+  var nav = document.createElement('nav');
+  nav.className = 'atlas-nav';
+  nav.innerHTML = '<div class="atlas-nav-inner"><a href="/" class="atlas-nav-logo">ATLAS</a><div class="atlas-nav-links"><a href="/">首页</a><a href="https://github.com/atlas" target="_blank">GitHub</a><button class="atlas-theme-toggle" onclick="AtlasTheme.toggle()" title="切换主题">🌙</button></div></div>';
+  document.body.insertBefore(nav, document.body.firstChild);
+  var spacer = document.createElement('div');
+  spacer.style.height = '60px';
+  document.body.insertBefore(spacer, nav.nextSibling);
+})();
+</script>
+  <div id="graph"></div>
+
+  <div class="ui-layer header">
+    <h1>🌌 Atlas 知识图谱</h1>
+    <a href="/">← 返回首页</a>
+  </div>
+
+  <div class="ui-layer search-box">
+    <input type="text" id="search-input" placeholder="搜索知识点...">
+    <button onclick="focusNode()">🔍</button>
+  </div>
+
+  <div class="ui-layer toolbar">
+    <button class="tool-btn" onclick="addNodeMode()">➕ 添加节点</button>
+    <button class="tool-btn" onclick="linkMode()">🔗 连接节点</button>
+    <button class="tool-btn" onclick="exportData()">📤 导出</button>
+    <button class="tool-btn" onclick="document.getElementById('import-file').click()">📥 导入</button>
+    <input type="file" id="import-file" style="display:none" accept=".json" onchange="importData(this)">
+    <button class="tool-btn" onclick="resetView()">🎯 重置视角</button>
+  </div>
+
+  <div class="stats" id="stats">节点: 0 | 连接: 0</div>
+
+  <div class="panel" id="panel">
+    <h3 id="panel-title">节点详情</h3>
+    <input type="text" id="node-label" placeholder="标签">
+    <textarea id="node-desc" placeholder="描述..."></textarea>
+    <div class="panel-actions">
+      <button class="btn-primary" onclick="saveNode()">保存</button>
+      <button class="btn-secondary" onclick="closePanel()">取消</button>
+      <button class="btn-danger" onclick="deleteNode()">删除</button>
+    </div>
+  </div>
+
+  <div class="hint">
+    左键旋转 · 右键平移 · 滚轮缩放 · 单击选中 · 双击空白添加
+  </div>
+
+  <script>
+    // ===== 数据 =====
+    let data = loadData();
+    let selectedNode = null;
+    let linkSource = null;
+    let graph;
+
+    function getPresetData() {
+      return {
+        nodes: [
+          { id: 'atlas', name: 'Atlas-AI', group: 1, val: 20 },
+          { id: 'earth', name: '此刻地球', group: 2, val: 12 },
+          { id: 'gravity', name: '星球重力', group: 2, val: 12 },
+          { id: 'satellites', name: '卫星追踪', group: 2, val: 12 },
+          { id: 'forum', name: '论坛', group: 2, val: 10 },
+          { id: 'share', name: '文件穿梭舱', group: 2, val: 10 },
+          { id: 'test', name: 'SoulType', group: 2, val: 10 },
+          { id: 'frontend', name: '前端开发', group: 3, val: 14 },
+          { id: 'canvas', name: 'Canvas', group: 3, val: 10 },
+          { id: 'threejs', name: 'Three.js', group: 3, val: 10 },
+          { id: 'python', name: 'Python', group: 3, val: 12 },
+          { id: 'ai', name: '人工智能', group: 4, val: 16 },
+          { id: 'llm', name: '大语言模型', group: 4, val: 12 },
+          { id: 'space', name: '太空探索', group: 5, val: 14 },
+          { id: 'satellite-tech', name: '卫星技术', group: 5, val: 10 },
+          { id: 'physics', name: '物理学', group: 5, val: 10 },
+          { id: 'gravity-theory', name: '万有引力', group: 5, val: 8 },
+          { id: 'web', name: 'Web 技术', group: 3, val: 14 },
+          { id: 'http', name: 'HTTP', group: 3, val: 8 },
+          { id: 'websocket', name: 'WebSocket', group: 3, val: 8 },
+          { id: 'database', name: '数据库', group: 3, val: 10 },
+          { id: 'psychology', name: '心理学', group: 6, val: 10 },
+          { id: 'mbti', name: 'MBTI', group: 6, val: 8 },
+        ],
+        links: [
+          { source: 'atlas', target: 'earth' },
+          { source: 'atlas', target: 'gravity' },
+          { source: 'atlas', target: 'satellites' },
+          { source: 'atlas', target: 'forum' },
+          { source: 'atlas', target: 'share' },
+          { source: 'atlas', target: 'test' },
+          { source: 'atlas', target: 'frontend' },
+          { source: 'atlas', target: 'python' },
+          { source: 'atlas', target: 'ai' },
+          { source: 'frontend', target: 'canvas' },
+          { source: 'frontend', target: 'threejs' },
+          { source: 'frontend', target: 'web' },
+          { source: 'web', target: 'http' },
+          { source: 'web', target: 'websocket' },
+          { source: 'python', target: 'database' },
+          { source: 'ai', target: 'llm' },
+          { source: 'ai', target: 'python' },
+          { source: 'space', target: 'satellite-tech' },
+          { source: 'space', target: 'physics' },
+          { source: 'physics', target: 'gravity-theory' },
+          { source: 'satellites', target: 'satellite-tech' },
+          { source: 'satellites', target: 'frontend' },
+          { source: 'earth', target: 'satellite-tech' },
+          { source: 'gravity', target: 'gravity-theory' },
+          { source: 'gravity', target: 'canvas' },
+          { source: 'test', target: 'psychology' },
+          { source: 'psychology', target: 'mbti' },
+          { source: 'earth', target: 'space' },
+        ]
+      };
+    }
+
+    function loadData() {
+      try {
+        const saved = localStorage.getItem('mind-universe-data');
+        if (saved) return JSON.parse(saved);
+      } catch(e) {}
+      return getPresetData();
+    }
+
+    function saveToStorage() {
+      localStorage.setItem('mind-universe-data', JSON.stringify(data));
+      updateStats();
+    }
+
+    function updateStats() {
+      document.getElementById('stats').textContent = `节点: ${data.nodes.length} | 连接: ${data.links.length}`;
+    }
+
+    // ===== 颜色 =====
+    const groupColors = [
+      '#667eea', '#4ade80', '#f472b6', '#fbbf24', '#60a5fa', '#a78bfa', '#fb7185', '#2dd4bf'
+    ];
+
+    // ===== 初始化图 =====
+    function initGraph() {
+      graph = ForceGraph3D()(document.getElementById('graph'))
+        .graphData(data)
+        .backgroundColor('#020204')
+        .nodeColor(n => groupColors[(n.group || 1) - 1] || '#888')
+        .nodeVal('val')
+        .nodeLabel('name')
+        .linkColor(() => 'rgba(255,255,255,0.15)')
+        .linkWidth(0.5)
+        .linkOpacity(0.6)
+        .nodeRelSize(6)
+        .showNavInfo(false)
+        .onNodeClick((node, event) => {
+          if (event.ctrlKey || event.shiftKey) {
+            // 多选连接模式
+            if (linkSource && linkSource.id !== node.id) {
+              addLink(linkSource.id, node.id);
+              linkSource = null;
+            } else {
+              linkSource = node;
+            }
+          } else {
+            selectedNode = node;
+            showPanel(node);
+          }
+        })
+        .onBackgroundClick(() => {
+          closePanel();
+          selectedNode = null;
+          linkSource = null;
+        })
+        .onNodeDragEnd(() => {
+          saveToStorage();
+        });
+
+      // 发光效果
+      graph.nodeThreeObject(node => {
+        const sprite = new SpriteText(node.name);
+        sprite.color = groupColors[(node.group || 1) - 1] || '#888';
+        sprite.textHeight = 3.5;
+        sprite.position.y = -8;
+        return sprite;
+      });
+
+      updateStats();
+    }
+
+    // ===== 面板操作 =====
+    function showPanel(node) {
+      document.getElementById('panel-title').textContent = node.name || '未命名节点';
+      document.getElementById('node-label').value = node.name || '';
+      document.getElementById('node-desc').value = node.desc || '';
+      document.getElementById('panel').classList.add('open');
+    }
+
+    function closePanel() {
+      document.getElementById('panel').classList.remove('open');
+      selectedNode = null;
+    }
+
+    function saveNode() {
+      if (!selectedNode) return;
+      selectedNode.name = document.getElementById('node-label').value || '未命名';
+      selectedNode.desc = document.getElementById('node-desc').value;
+      graph.refresh();
+      saveToStorage();
+      closePanel();
+    }
+
+    function deleteNode() {
+      if (!selectedNode) return;
+      data.nodes = data.nodes.filter(n => n.id !== selectedNode.id);
+      data.links = data.links.filter(l => l.source.id !== selectedNode.id && l.target.id !== selectedNode.id);
+      graph.graphData(data);
+      saveToStorage();
+      closePanel();
+    }
+
+    // ===== 工具函数 =====
+    function addNodeMode() {
+      const name = prompt('节点名称:');
+      if (!name) return;
+      const id = 'n' + Date.now();
+      const newNode = { id, name, group: 1, val: 10 };
+      data.nodes.push(newNode);
+      graph.graphData(data);
+      saveToStorage();
+    }
+
+    function linkMode() {
+      alert('按住 Ctrl/Shift 点击两个节点来创建连接');
+    }
+
+    function addLink(sourceId, targetId) {
+      const exists = data.links.find(l =>
+        (l.source.id === sourceId && l.target.id === targetId) ||
+        (l.source.id === targetId && l.target.id === sourceId)
+      );
+      if (exists) return;
+      data.links.push({ source: sourceId, target: targetId });
+      graph.graphData(data);
+      saveToStorage();
+    }
+
+    function focusNode() {
+      const query = document.getElementById('search-input').value.toLowerCase();
+      const node = data.nodes.find(n => n.name.toLowerCase().includes(query));
+      if (node && graph) {
+        graph.cameraPosition(
+          { x: node.x + 40, y: node.y + 40, z: node.z + 40 },
+          node,
+          1000
+        );
+        selectedNode = node;
+        showPanel(node);
+      }
+    }
+
+    function resetView() {
+      graph.cameraPosition({ x: 0, y: 0, z: 200 }, { x: 0, y: 0, z: 0 }, 1500);
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mind-universe-${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importData(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported.nodes && imported.links) {
+            data = imported;
+            graph.graphData(data);
+            saveToStorage();
+            alert('导入成功');
+          }
+        } catch(err) {
+          alert('文件格式错误');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ===== SpriteText 简单实现（3d-force-graph 需要）=====
+    // 3d-force-graph 内部已经有 SpriteText，不需要我们自己定义
+    // 但 nodeThreeObject 里用到了 SpriteText，如果库没提供会报错
+    // 实际上 3d-force-graph 的示例通常配合 three-spritetext 使用
+    // 让我们改用更简单的方式：用 nodeLabel 显示文字，不用自定义 nodeThreeObject
+
+    // 修正：移除 nodeThreeObject 的自定义，让库自己处理
+    function initGraphSafe() {
+      graph = ForceGraph3D()(document.getElementById('graph'))
+        .graphData(data)
+        .backgroundColor('#020204')
+        .nodeColor(n => groupColors[(n.group || 1) - 1] || '#888')
+        .nodeVal('val')
+        .nodeLabel('name')
+        .linkColor(() => 'rgba(255,255,255,0.15)')
+        .linkWidth(0.5)
+        .linkOpacity(0.6)
+        .nodeRelSize(6)
+        .showNavInfo(false)
+        .onNodeClick((node, event) => {
+          if (event.ctrlKey || event.shiftKey) {
+            if (linkSource && linkSource.id !== node.id) {
+              addLink(linkSource.id, node.id);
+              linkSource = null;
+            } else {
+              linkSource = node;
+            }
+          } else {
+            selectedNode = node;
+            showPanel(node);
+          }
+        })
+        .onBackgroundClick(() => {
+          closePanel();
+          selectedNode = null;
+          linkSource = null;
+        })
+        .onNodeDragEnd(() => {
+          saveToStorage();
+        });
+
+      updateStats();
+    }
+
+    initGraphSafe();
+  </script>
+<footer class="atlas-footer"><div class="atlas-footer-inner"><p style="margin-bottom:8px;"><a href="https://beian.miit.gov.cn/" target="_blank">陕ICP备2026008411号</a></p><p>Copyright &copy; 2016-2026 Atlas. All rights reserved.</p></div></footer><script src="/assets/atlas-theme.js"></script>
+</body>
+</html>
